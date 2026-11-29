@@ -3,9 +3,14 @@ import { useState } from 'react';
 import { startSync } from './actions';
 import { getRelativeTimeString } from './utils';
 
+/**
+ * @param {object} props
+ * @param {Date | null} props.lastModified Upload time of the ICS, or null if there is none
+ * @param {boolean} [props.isOverdue]
+ */
 export default function ClientHome({ lastModified, isOverdue = false }) {
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(/** @type {string | null} */ (null));
   const [isStarted, setIsStarted] = useState(false);
 
   const handleSync = async () => {
@@ -59,7 +64,6 @@ export default function ClientHome({ lastModified, isOverdue = false }) {
       flexDirection: 'column',
       justifyContent: 'center',
       alignItems: 'center',
-      minHeight: '100vh',
       minHeight: '100dvh',
       width: '100%',
       margin: 0,

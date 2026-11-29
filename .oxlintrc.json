@@ -1,0 +1,49 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // Built-in plugins only, no JS plugins
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "nextjs", "jsx-a11y", "import", "promise"],
+  "options": {
+    // Type-aware rules run through oxlint-tsgolint and read tsconfig.json
+    "typeAware": true,
+    "reportUnusedDisableDirectives": "error"
+  },
+  "categories": {
+    // Includes the React Compiler rules and the default type-aware rules
+    // (no-floating-promises, await-thenable, unbound-method, ...)
+    "correctness": "error"
+  },
+  "ignorePatterns": [".next/**", ".venv/**", "next-env.d.ts"],
+  "rules": {
+    // Rules eslint-config-next/core-web-vitals had on that are outside the
+    // correctness category here
+    "react/rules-of-hooks": "error",
+    "react/display-name": "error",
+    "react/no-unescaped-entities": "error",
+    "react/jsx-no-comment-textnodes": "error",
+    "react/require-render-return": "error",
+    "react/unsupported-syntax": "error",
+    "import/no-anonymous-default-export": "error",
+    // Same options as eslint-config-next: next/image needs alt text too
+    "jsx-a11y/alt-text": ["error", { "elements": ["img"], "img": ["Image"] }],
+
+    // Extra rules that catch real bugs
+    "react/jsx-no-script-url": "error",
+    "react/no-unstable-nested-components": "error",
+    "promise/no-multiple-resolved": "error",
+    "eslint/preserve-caught-error": "error",
+
+    // Extra type-aware rules, on top of the ones in correctness
+    // A promise where none is handled, e.g. in an `if` or an array callback.
+    // JSX handlers such as onClick={async} are the normal React pattern.
+    "typescript/no-misused-promises": ["error", { "checksVoidReturn": { "attributes": false } }],
+    // `return promise` inside try/catch skips the catch block
+    "typescript/return-await": "error",
+    "typescript/only-throw-error": "error",
+    "typescript/prefer-promise-reject-errors": "error",
+    // "1" + 1 and similar mixed-type additions
+    "typescript/restrict-plus-operands": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    // Calls to APIs their own types mark @deprecated (React, Next.js, Node)
+    "typescript/no-deprecated": "error"
+  }
+}

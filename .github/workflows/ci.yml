@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   check:
-    name: Install, lint, build, test
+    name: Install, lint, typecheck, build, test
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -34,8 +34,13 @@ jobs:
       - name: Install JS dependencies
         run: pnpm install
 
+      # Type-aware rules read tsconfig.json
       - name: Lint
         run: pnpm run lint
+
+      # tsc checks the plain JavaScript in app/ through JSDoc types
+      - name: Typecheck
+        run: pnpm run typecheck
 
       - name: Build
         run: pnpm run build

@@ -8,7 +8,8 @@
     "dev": "concurrently \"pnpm run next-dev\" \"pnpm run flask-dev\"",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "oxlint",
+    "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
     "@vercel/blob": "^2.9.0",
@@ -21,7 +22,11 @@
   },
   "packageManager": "pnpm@12.23.0",
   "devDependencies": {
-    "eslint": "^9.39.5",
-    "eslint-config-next": "^16.4.6"
+    "@types/node": "^24.19.4",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "oxlint": "^1.95.0",
+    "oxlint-tsgolint": "^7.0.2009",
+    "typescript": "^7.0.2"
   }
 }

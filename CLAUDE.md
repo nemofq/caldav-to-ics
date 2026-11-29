@@ -22,6 +22,12 @@ frontend, Python/Flask function as the backend. It must work with any CalDAV ser
   was uploaded in the last 10 minutes; a failed sync uploads nothing, so it can be retried
   at once. Under `pnpm run dev` there is no scheduler, so the action posts to the local
   Flask server instead.
+- `.oxlintrc.json`: oxlint with built-in plugins only (no JS plugins). `options.typeAware`
+  runs the type-aware rules through `oxlint-tsgolint`, which reads `tsconfig.json`.
+- `tsconfig.json`: `allowJs` + `checkJs` + `strict`. The app stays plain JavaScript; types
+  come from JSDoc comments. `pnpm run typecheck` runs `next typegen` (writes the gitignored
+  `next-env.d.ts` and `.next/types`) and then `tsc --noEmit`. `next build` typechecks too, so
+  a type error fails the build.
 - `.env.example` and the README "Run Locally" table: every env var the code reads.
 
 ## Commands
@@ -29,6 +35,7 @@ frontend, Python/Flask function as the backend. It must work with any CalDAV ser
 ```bash
 pnpm install
 pnpm run lint
+pnpm run typecheck
 pnpm run build
 pnpm run dev   # Next.js on :3000 and Flask on :5328 (needs uv)
 uv venv && uv pip install -r requirements-dev.txt
@@ -36,8 +43,8 @@ uv venv && uv pip install -r requirements-dev.txt
 ```
 
 The pytest suite in `tests/` runs offline: fake credentials, mocked CalDAV and Blob,
-sockets disabled. CI (`.github/workflows/ci.yml`) runs lint, build and tests on pull
-requests.
+sockets disabled. CI (`.github/workflows/ci.yml`) runs lint, typecheck, build and tests on
+pull requests.
 
 ## Rules
 
@@ -64,8 +71,7 @@ requests.
 - **pnpm only, never npm.** Only use dependency versions published at least one day ago
   (`minimumReleaseAge` in `pnpm-workspace.yaml`, `min-release-age` in `.npmrc`; for Python,
   check the PyPI upload date before raising a lower bound). `pnpm-lock.yaml` is gitignored,
-  so installs resolve the newest versions allowed by the `package.json` ranges. ESLint stays
-  on v9: `.ncurc.json` rejects `eslint` upgrades.
+  so installs resolve the newest versions allowed by the `package.json` ranges.
 - **Python deps: `uv pip install -r requirements.txt`**, never `uv pip sync`: the file isn't
   a lockfile, so sync strips transitive dependencies.
 
