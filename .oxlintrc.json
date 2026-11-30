@@ -40,7 +40,9 @@
     "typescript/return-await": "error",
     "typescript/only-throw-error": "error",
     "typescript/prefer-promise-reject-errors": "error",
-    // "1" + 1 and similar mixed-type additions
+    // `+` with an object, array, Date, symbol or `unknown` operand, and
+    // number + bigint. With the default options "1" + 1 passes, and so does a
+    // string or number + any, boolean, null or undefined, and string + RegExp.
     "typescript/restrict-plus-operands": "error",
     "typescript/switch-exhaustiveness-check": "error",
     // Calls to APIs their own types mark @deprecated (React, Next.js, Node)

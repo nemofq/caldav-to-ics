@@ -12,7 +12,9 @@ concurrency:
 
 jobs:
   check:
-    name: Install, lint, typecheck, build, test
+    # A ruleset can require this check by name, so keep the name stable and
+    # don't list the steps in it
+    name: checks
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
