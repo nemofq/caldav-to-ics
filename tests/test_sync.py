@@ -1,8 +1,8 @@
-"""Tests for api/sync.py: cancelled-occurrence folding, VTIMEZONEs and ICS building."""
+"""Tests for api/sync.py: the sync window, cancelled-occurrence folding, VTIMEZONEs and ICS building."""
 import inspect
 import logging
 import typing
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 from icalendar import Calendar
@@ -253,6 +253,112 @@ class TestSyncBuildsIcs:
 
         assert b"EXDATE;TZID=Asia/Shanghai:20261012T100000" in uploads[0]["data"]
         assert b"STATUS:CANCELLED" not in uploads[0]["data"]
+
+
+# --- sync_caldav_to_blob: the sync window ------------------------------------
+
+
+class TestSyncWindow:
+    def searched_window(self, caldav_server, fake_calendar):
+        calendar = fake_calendar("Work")
+        caldav_server.calendars_list = [calendar]
+
+        before = datetime.now(timezone.utc)
+        sync.sync_caldav_to_blob()
+        after = datetime.now(timezone.utc)
+
+        (search,) = calendar.searches
+        return search, before, after
+
+    def test_defaults_to_30_days_back_and_90_days_ahead(self, caldav_server, fake_calendar):
+        search, before, after = self.searched_window(caldav_server, fake_calendar)
+
+        assert sync.DEFAULT_DAYS_BACK == 30
+        assert sync.DEFAULT_DAYS_AHEAD == 90
+        assert before - timedelta(days=30) <= search["start"] <= after - timedelta(days=30)
+        assert before + timedelta(days=90) <= search["end"] <= after + timedelta(days=90)
+        assert search["end"] - search["start"] == timedelta(days=120)
+
+    def test_window_is_timezone_aware_utc(self, caldav_server, fake_calendar):
+        search, _, _ = self.searched_window(caldav_server, fake_calendar)
+
+        assert search["start"].utcoffset() == timedelta(0)
+        assert search["end"].utcoffset() == timedelta(0)
+
+    def test_searches_for_events_only_with_nothing_else_set(self, caldav_server, fake_calendar):
+        search, _, _ = self.searched_window(caldav_server, fake_calendar)
+
+        # No expand: a recurring event must come back as one object, rule included
+        assert sorted(search) == ["end", "event", "start"]
+        assert search["event"] is True
+
+    def test_environment_overrides_the_window(self, monkeypatch, caldav_server, fake_calendar):
+        monkeypatch.setenv("SYNC_DAYS_BACK", "7")
+        monkeypatch.setenv("SYNC_DAYS_AHEAD", " 365 ")
+
+        search, before, after = self.searched_window(caldav_server, fake_calendar)
+
+        assert before - timedelta(days=7) <= search["start"] <= after - timedelta(days=7)
+        assert search["end"] - search["start"] == timedelta(days=372)
+
+    def test_zero_days_is_allowed(self, monkeypatch, caldav_server, fake_calendar):
+        monkeypatch.setenv("SYNC_DAYS_BACK", "0")
+
+        search, before, after = self.searched_window(caldav_server, fake_calendar)
+
+        assert before <= search["start"] <= after
+
+    def test_empty_setting_uses_the_default(self, monkeypatch, caldav_server, fake_calendar):
+        monkeypatch.setenv("SYNC_DAYS_BACK", "")
+        monkeypatch.setenv("SYNC_DAYS_AHEAD", "")
+
+        search, _, _ = self.searched_window(caldav_server, fake_calendar)
+
+        assert search["end"] - search["start"] == timedelta(days=120)
+
+    @pytest.mark.parametrize("name", ["SYNC_DAYS_BACK", "SYNC_DAYS_AHEAD"])
+    @pytest.mark.parametrize("value", ["soon", "1.5", "-1"])
+    def test_invalid_setting_raises_before_connecting(
+        self, monkeypatch, caldav_server, uploads, name, value
+    ):
+        monkeypatch.setenv(name, value)
+
+        with pytest.raises(ValueError, match=f"{name} must be a whole number of days"):
+            sync.sync_caldav_to_blob()
+
+        assert caldav_server.connections == []
+        assert uploads == []
+
+    def test_every_calendar_is_searched_with_the_same_window(
+        self, caldav_server, fake_calendar
+    ):
+        work, home = fake_calendar("Work"), fake_calendar("Home")
+        caldav_server.calendars_list = [work, home]
+
+        sync.sync_caldav_to_blob()
+
+        assert len(work.searches) == len(home.searches) == 1
+        assert work.searches == home.searches
+
+    def test_recurring_event_keeps_its_rule_and_overrides(
+        self, caldav_server, fake_calendar, fake_object, fixture_ics, uploads
+    ):
+        caldav_server.calendars_list = [
+            fake_calendar("Work", [fake_object(fixture_ics("recurring_with_overrides.ics"))])
+        ]
+
+        sync.sync_caldav_to_blob()
+
+        events = vevents(uploaded_calendar(uploads))
+        masters = [e for e in events if "RRULE" in e]
+        source = next(
+            e for e in Calendar.from_ical(fixture_ics("recurring_with_overrides.ics")).walk("VEVENT")
+            if "RRULE" in e
+        )
+        assert len(masters) == 1
+        assert masters[0]["RRULE"].to_ical() == source["RRULE"].to_ical()
+        assert masters[0]["DTSTART"].to_ical() == source["DTSTART"].to_ical()
+        assert [e for e in events if "RECURRENCE-ID" in e]
 
 
 # --- sync_caldav_to_blob: missing timezones ----------------------------------
