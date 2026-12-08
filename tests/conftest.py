@@ -30,6 +30,9 @@ SCRUBBED_ENV = [
     "VERCEL_OIDC_TOKEN",
 ]
 
+# Optional settings: unset, so every test starts from the defaults
+UNSET_ENV = ["SYNC_DAYS_BACK", "SYNC_DAYS_AHEAD"]
+
 
 @pytest.fixture(autouse=True)
 def no_network(monkeypatch):
@@ -42,7 +45,7 @@ def no_network(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def fake_env(monkeypatch):
-    for name in SCRUBBED_ENV:
+    for name in SCRUBBED_ENV + UNSET_ENV:
         monkeypatch.delenv(name, raising=False)
     for name, value in FAKE_ENV.items():
         monkeypatch.setenv(name, value)
@@ -84,8 +87,11 @@ class FakeCalendar:
         self.name = name
         self._objects = list(objects)
         self._error = error
+        self.searches = []
 
-    def objects(self):
+    def search(self, **kwargs):
+        """Record the query; the fake returns every object, whatever the window."""
+        self.searches.append(kwargs)
         if self._error:
             raise self._error
         return list(self._objects)

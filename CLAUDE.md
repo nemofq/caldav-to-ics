@@ -6,9 +6,12 @@ frontend, Python/Flask function as the backend. It must work with any CalDAV ser
 
 ## Layout
 
-- `api/sync.py`: Flask app, deployed as a private Vercel Python function. Fetches every
-  CalDAV object, keeps VEVENTs, folds cancelled recurrence overrides into EXDATEs, adds
-  missing VTIMEZONEs and uploads one ICS with `put_blob`. If every calendar fails to load
+- `api/sync.py`: Flask app, deployed as a private Vercel Python function. Asks each
+  calendar for the events that occur in the sync window (30 days back to 90 days ahead by
+  default; `SYNC_DAYS_BACK` and `SYNC_DAYS_AHEAD` override it), keeps VEVENTs, folds
+  cancelled recurrence overrides into EXDATEs, adds missing VTIMEZONEs and uploads one ICS
+  with `put_blob`. A recurring event is copied whole, so it keeps repeating past the
+  window. If every calendar fails to load
   it raises instead of uploading an empty ICS. It answers POST on any path, because the
   path of the scheduler's request isn't documented.
 - `vercel.json`: gives `api/sync.py` a `schedule/v1beta` trigger, which makes it private

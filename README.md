@@ -11,7 +11,7 @@ This tool can be easily deployed to cloud platforms like Vercel, or you can cont
 ## Usage
 The tool allows you to:
 - Connect to a CalDAV calendar server
-- Export events to ICS format
+- Export events to ICS format. Each sync covers the events that take place from 30 days back to 90 days ahead; recurring events keep repeating beyond that. Set `SYNC_DAYS_BACK` and `SYNC_DAYS_AHEAD` to change the range
 - Upload/update to an ICS file on cloud storage (Vercel Blob in current code)
 - Get a URL to the ICS file and subscribe to it in Google Calendar or use scripts like [GAS-ICS-Sync](https://github.com/derekantrican/GAS-ICS-Sync)
 > *Note: The ICS URL is printed to the Vercel function logs after each sync. You can also copy it from the Blob store.*
@@ -37,6 +37,8 @@ For Lark/Feishu calendar users, you can retrieve CalDAV server details from sett
  | `CALDAV_URL` | CalDAV server url |
  | `CALDAV_USERNAME` | CalDAV server username |
  | `CALDAV_PASSWORD` | CalDAV server password |
+ | `SYNC_DAYS_BACK` | Optional. How many days of past events to sync (default `30`) |
+ | `SYNC_DAYS_AHEAD` | Optional. How many days of upcoming events to sync (default `90`) |
 
 The blob URL is public, so `BLOB_PATH` should be unguessable. Generate one and use the same value locally and on Vercel:
 
@@ -63,7 +65,7 @@ There is no scheduler locally, so Sync Now posts straight to the Flask server on
 ## Deploy to Vercel
 - Clone this repo and deploy on Vercel
 - Create a Blob store and connect it to the project — keep the 'Add a read-write token env var to this connection' option checked, so `BLOB_READ_WRITE_TOKEN` is set for you
-- Add Environment Variables in project settings: `BLOB_PATH` (the same value you generated above), `CALDAV_URL`, `CALDAV_USERNAME` and `CALDAV_PASSWORD`
+- Add Environment Variables in project settings: `BLOB_PATH` (the same value you generated above), `CALDAV_URL`, `CALDAV_USERNAME` and `CALDAV_PASSWORD`. To sync a different range of days, also add `SYNC_DAYS_BACK` and `SYNC_DAYS_AHEAD` (optional, see the table above)
 - Vercel Schedules is in beta: the deployment fails if it isn't enabled for your team yet
 - Enable 'Fluid Compute' in the 'Functions' section of project settings to receive up to 300s of max duration for syncing larger calendars
 - Re-deploy and visit project domain to see the result

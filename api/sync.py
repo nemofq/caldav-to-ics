@@ -2,6 +2,7 @@ import logging
 import os
 import sys
 import traceback
+from datetime import datetime, timedelta, timezone
 from dotenv import load_dotenv
 from caldav import DAVClient
 from icalendar import Calendar
@@ -12,6 +13,11 @@ app = Flask(__name__)
 
 # load local env
 load_dotenv('.env.local')
+
+# The sync window: events that occur from this many days before now to this
+# many days after it. Override with SYNC_DAYS_BACK and SYNC_DAYS_AHEAD.
+DEFAULT_DAYS_BACK = 30
+DEFAULT_DAYS_AHEAD = 90
 
 class _DropIcalFixupWarnings(logging.Filter):
     """Drop caldav's "Ical data was modified" warning.
@@ -58,6 +64,19 @@ def fold_cancelled_overrides(calendar):
         folded += 1
     return folded
 
+def window_days(name, default):
+    """Read a number of days for the sync window from the environment."""
+    value = os.environ.get(name, "").strip()
+    if not value:
+        return default
+    try:
+        days = int(value)
+    except ValueError:
+        days = -1
+    if days < 0:
+        raise ValueError(f"{name} must be a whole number of days, 0 or more")
+    return days
+
 def sync_caldav_to_blob():
 
     # Read configuration from environment variables
@@ -73,6 +92,11 @@ def sync_caldav_to_blob():
     # Validate required environment variables
     if not all([caldav_url, caldav_username, caldav_password]):
         raise ValueError("Missing required environment variables: CALDAV_URL, CALDAV_USERNAME, CALDAV_PASSWORD")
+
+    # The window of events to sync, around the time of this run
+    now = datetime.now(timezone.utc)
+    window_start = now - timedelta(days=window_days("SYNC_DAYS_BACK", DEFAULT_DAYS_BACK))
+    window_end = now + timedelta(days=window_days("SYNC_DAYS_AHEAD", DEFAULT_DAYS_AHEAD))
 
     # Connect to CalDAV server
     client = DAVClient(
@@ -91,7 +115,7 @@ def sync_caldav_to_blob():
     combined_calendar.add('calscale', 'GREGORIAN')
     combined_calendar.add('method', 'PUBLISH')
 
-    # Collect all events from all calendars
+    # Collect the events in the window from all calendars
     event_count = 0
     calendar_count = len(calendars)
     failed_calendars = 0
@@ -99,13 +123,14 @@ def sync_caldav_to_blob():
 
     for calendar in calendars:
         try:
-            # Use objects() instead of events() — caldav 3.x events() uses
-            # REPORT which some servers (e.g. Feishu) don't support properly
-            events = calendar.objects()
+            # A recurring event comes back whole (its rule, edited occurrences
+            # and exclusions) when any occurrence is inside the window, so it
+            # keeps repeating past the window in the ICS
+            events = calendar.search(event=True, start=window_start, end=window_end)
 
             for event in events:
-                # caldav 3.x returns lazy stubs — explicitly fetch data
-                # Wrap in try/except to skip 404s (ghost entries on server)
+                # Some servers return stubs without data: fetch it. Wrap in
+                # try/except to skip objects the server lists but can't serve
                 try:
                     if not event.data:
                         event.load()
